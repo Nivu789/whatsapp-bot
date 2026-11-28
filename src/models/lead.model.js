@@ -92,11 +92,32 @@ const leadSchema = new mongoose.Schema(
     trialDate: {
       type: String,
       required: true,
+      trim: true,
+      validate: {
+        validator: function (value) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return false;
+          }
+
+          const date = new Date(`${value}T00:00:00.000Z`);
+
+          return (
+            !Number.isNaN(date.getTime()) &&
+            date.toISOString().slice(0, 10) === value
+          );
+        },
+        message: "Trial date must be a valid YYYY-MM-DD date.",
+      },
     },
 
     trialTime: {
       type: String,
       required: true,
+      trim: true,
+      match: [
+        /^([01]\d|2[0-3]):[0-5]\d$/,
+        "Trial time must be in HH:mm format.",
+      ],
     },
 
     status: {
@@ -117,12 +138,12 @@ const leadSchema = new mongoose.Schema(
 
 
 leadSchema.index({
-    "notification.messageId": 1,
+  "notification.messageId": 1,
 });
 
 leadSchema.index({
-    "notification.status": 1,
-    "notification.lastAttemptAt": 1,
+  "notification.status": 1,
+  "notification.lastAttemptAt": 1,
 });
 
 

@@ -4,11 +4,32 @@ const {
 
 const Lead = require("../models/lead.model");
 
-const formatTrialDate = (date) => {
-    const parsedDate = new Date(date);
+class NotificationValidationError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = "NotificationValidationError";
+    }
+}
 
-    if (Number.isNaN(parsedDate.getTime())) {
-        throw new Error("Invalid trial date.");
+const formatTrialDate = (date) => {
+    if (
+        typeof date !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    ) {
+        throw new NotificationValidationError(
+            "Invalid trial date."
+        );
+    }
+
+    const parsedDate = new Date(`${date}T00:00:00.000Z`);
+
+    if (
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== date
+    ) {
+        throw new NotificationValidationError(
+            "Invalid trial date."
+        );
     }
 
     return new Intl.DateTimeFormat("en-GB", {
@@ -20,48 +41,21 @@ const formatTrialDate = (date) => {
 };
 
 const formatTrialTime = (time) => {
-    if (typeof time !== "string") {
-        throw new Error("Invalid trial time.");
+    if (
+        typeof time !== "string" ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+    ) {
+        throw new NotificationValidationError(
+            "Invalid trial time."
+        );
     }
 
-    const value = time.trim().toUpperCase();
+    const [hours, minutes] = time.split(":").map(Number);
 
-    const match = value.match(
-        /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/
-    );
-
-    if (!match) {
-        throw new Error(`Invalid trial time: ${value}`);
-    }
-
-    let hours = Number(match[1]);
-    const minutes = Number(match[2]);
-    const period = match[3];
-
-    if (minutes < 0 || minutes > 59) {
-        throw new Error("Invalid trial minutes.");
-    }
-
-    // Convert 12-hour format to 24-hour format
-    if (period) {
-        if (hours < 1 || hours > 12) {
-            throw new Error("Invalid trial hours.");
-        }
-
-        hours = hours % 12;
-
-        if (period === "PM") {
-            hours += 12;
-        }
-    } else if (hours < 0 || hours > 23) {
-        throw new Error("Invalid trial hours.");
-    }
-
-    // Convert to display format
-    const formattedPeriod = hours >= 12 ? "PM" : "AM";
+    const period = hours >= 12 ? "PM" : "AM";
     const formattedHours = hours % 12 || 12;
 
-    return `${formattedHours}:${String(minutes).padStart(2, "0")} ${formattedPeriod}`;
+    return `${formattedHours}:${String(minutes).padStart(2, "0")} ${period}`;
 };
 
 const getTemplateName = (status) => {
@@ -73,7 +67,7 @@ const getTemplateName = (status) => {
             return process.env.WHATSAPP_TRIAL_CANCELLED_TEMPLATE;
 
         default:
-            throw new Error(
+            throw new NotificationValidationError(
                 `Unsupported booking status: ${status}`
             );
     }
@@ -81,13 +75,15 @@ const getTemplateName = (status) => {
 
 const sendBookingStatusNotification = async (lead) => {
     if (!lead?.phone || !lead?.name) {
-        throw new Error("Invalid booking details.");
+        throw new NotificationValidationError(
+            "Invalid booking details."
+        );
     }
 
     const templateName = getTemplateName(lead.status);
 
     if (!templateName) {
-        throw new Error(
+        throw new NotificationValidationError(
             `WhatsApp template is not configured for ${lead.status}.`
         );
     }
@@ -156,9 +152,12 @@ const processBookingNotification = async (leadId) => {
         // Network failures and server errors may have
         // an uncertain sending outcome.
         const isDefiniteFailure =
-            httpStatus >= 400 &&
-            httpStatus < 500 &&
-            httpStatus !== 408;
+            error instanceof NotificationValidationError ||
+            (
+                httpStatus >= 400 &&
+                httpStatus < 500 &&
+                httpStatus !== 408
+            );
 
         const notificationStatus = isDefiniteFailure
             ? "failed"

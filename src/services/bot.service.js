@@ -148,7 +148,14 @@ const handleIncomingMessage = async (from, message) => {
 
                 await sendWhatsAppMessage(
                     from,
-                    `Nice to meet you, ${input}! 😊\n\nWhat date would you prefer for your free trial?\n\nPlease enter YYYY-MM-DD.\nExample: 2026-11-25`
+                    `Nice to meet you, ${input}! 😊
+
+What date would you prefer for your free trial?
+
+You can enter:
+• Tomorrow
+• Monday
+• A date in YYYY-MM-DD format`
                 );
                 return;
 
@@ -169,7 +176,11 @@ const handleIncomingMessage = async (from, message) => {
 
                 await sendWhatsAppMessage(
                     from,
-                    "Great! ⏰ What time would you prefer?\n\nPlease enter the time in HH:MM format (24-hour clock).\nExample: 17:30"
+                    "Great! ⏰ What time would you prefer?\n\n" +
+                    "Examples:\n" +
+                    "• 5pm\n" +
+                    "• 5:30 PM\n" +
+                    "• 17:30"
                 );
 
                 return;
